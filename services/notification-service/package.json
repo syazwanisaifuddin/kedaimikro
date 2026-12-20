@@ -1,0 +1,19 @@
+{
+  "name": "@kedaimikro/notification-service",
+  "version": "1.0.0",
+  "description": "Consumes order events and sends (simulated) customer notifications. Keeps the latest N in memory.",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "amqplib": "^0.10.4"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

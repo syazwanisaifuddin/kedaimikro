@@ -1,0 +1,147 @@
+# KedaiMikro – full stack with RabbitMQ and one PostgreSQL database per service.
+#   docker compose up --build
+#   Web UI + API:   http://localhost:8080
+#   RabbitMQ UI:    http://localhost:15672  (guest / guest)
+name: kedaimikro
+
+x-php-env: &php-env
+  EVENT_BUS: amqp
+  AMQP_URL: amqp://guest:guest@rabbitmq:5672/
+  LOG_LEVEL: info
+
+services:
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------- product-service
+  product-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: products
+      POSTGRES_USER: products
+      POSTGRES_PASSWORD: products-secret
+    volumes:
+      - product-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U products -d products"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  product-service:
+    build:
+      context: .
+      dockerfile: services/product-service/Dockerfile
+    image: kedaimikro/product-service:local
+    environment:
+      <<: *php-env
+      DATABASE_URL: pgsql://products:products-secret@product-db:5432/products
+    depends_on:
+      product-db: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+    restart: unless-stopped
+
+  product-worker:
+    build:                                   # same image as product-service, different command
+      context: .
+      dockerfile: services/product-service/Dockerfile
+    image: kedaimikro/product-service:local
+    command: ["php", "bin/worker.php"]
+    environment:
+      <<: *php-env
+      DATABASE_URL: pgsql://products:products-secret@product-db:5432/products
+    healthcheck:
+      disable: true
+    depends_on:
+      product-service: { condition: service_healthy }   # schema migrated + image built
+      rabbitmq: { condition: service_healthy }
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------- order-service
+  order-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: orders
+      POSTGRES_USER: orders
+      POSTGRES_PASSWORD: orders-secret
+    volumes:
+      - order-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U orders -d orders"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  order-service:
+    build:
+      context: .
+      dockerfile: services/order-service/Dockerfile
+    image: kedaimikro/order-service:local
+    environment:
+      <<: *php-env
+      DATABASE_URL: pgsql://orders:orders-secret@order-db:5432/orders
+      PRODUCT_SERVICE_URL: http://product-service:8080
+    depends_on:
+      order-db: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      product-service: { condition: service_healthy }
+    restart: unless-stopped
+
+  order-worker:
+    build:                                   # same image as order-service, different command
+      context: .
+      dockerfile: services/order-service/Dockerfile
+    image: kedaimikro/order-service:local
+    command: ["php", "bin/worker.php"]
+    environment:
+      <<: *php-env
+      DATABASE_URL: pgsql://orders:orders-secret@order-db:5432/orders
+    healthcheck:
+      disable: true
+    depends_on:
+      order-service: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------- notification-service
+  notification-service:
+    build: ./services/notification-service
+    environment:
+      EVENT_BUS: amqp
+      AMQP_URL: amqp://guest:guest@rabbitmq:5672
+    depends_on:
+      rabbitmq: { condition: service_healthy }
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------- edge
+  api-gateway:
+    build: ./services/api-gateway
+    ports:
+      - "8080:8080"
+    environment:
+      PRODUCT_SERVICE_URL: http://product-service:8080
+      ORDER_SERVICE_URL: http://order-service:8080
+      NOTIFICATION_SERVICE_URL: http://notification-service:8080
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-production-please-32+chars}
+      DEMO_CLIENT_SECRET: ${DEMO_CLIENT_SECRET:-demo-secret}
+      RATE_LIMIT_PER_MINUTE: "300"
+    depends_on:
+      product-service: { condition: service_healthy }
+      order-service: { condition: service_healthy }
+      notification-service: { condition: service_healthy }
+    restart: unless-stopped
+
+volumes:
+  product-db-data:
+  order-db-data:

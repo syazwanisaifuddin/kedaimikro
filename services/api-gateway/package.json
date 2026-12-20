@@ -1,0 +1,16 @@
+{
+  "name": "@kedaimikro/api-gateway",
+  "version": "1.0.0",
+  "description": "Single entry point for KedaiMikro: routing, JWT auth, rate limiting, request ids, and the demo web UI. Zero runtime dependencies.",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

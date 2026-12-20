@@ -1,0 +1,132 @@
+openapi: 3.0.3
+info:
+  title: KedaiMikro order-service
+  version: 1.0.0
+  description: |
+    Places orders and tracks their lifecycle. Owns the `orders` database.
+    Publishes `order.created`, `order.confirmed`, `order.cancelled`;
+    consumes `stock.reserved` / `stock.failed` (saga).
+
+    Orders are created as `PENDING` and answered with **202 Accepted** because the
+    final status is decided asynchronously. Poll `GET /orders/{id}`.
+servers:
+  - url: http://localhost:8082
+    description: Direct (local mode)
+  - url: http://localhost:8080/api
+    description: Through the API gateway (POST requires a Bearer token)
+paths:
+  /health:
+    get:
+      summary: Liveness and database check
+      responses:
+        '200': { description: Healthy }
+  /orders:
+    get:
+      summary: Latest orders, newest first
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        '200':
+          description: Orders
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Order' } }
+    post:
+      summary: Place an order
+      parameters:
+        - { name: X-Correlation-Id, in: header, schema: { type: string }, description: Propagated into every event of the saga }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewOrder' }
+      responses:
+        '202':
+          description: Accepted, status PENDING
+          headers:
+            Location: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '422':
+          description: Validation failed (including unknown products)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '503':
+          description: product-service unavailable for the price lookup
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /orders/{id}:
+    get:
+      summary: Get one order
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The order
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+components:
+  schemas:
+    NewOrder:
+      type: object
+      required: [customer, items]
+      properties:
+        customer:
+          type: object
+          required: [name, email]
+          properties:
+            name: { type: string, minLength: 2, maxLength: 120, example: Aisyah Rahman }
+            email: { type: string, format: email, example: aisyah@example.com }
+        items:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            type: object
+            required: [productId, quantity]
+            properties:
+              productId: { type: string, format: uuid }
+              quantity: { type: integer, minimum: 1, maximum: 100 }
+    Order:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [PENDING, CONFIRMED, CANCELLED] }
+        customer:
+          type: object
+          properties:
+            name: { type: string }
+            email: { type: string }
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              productId: { type: string }
+              name: { type: string }
+              unitPriceCents: { type: integer }
+              quantity: { type: integer }
+              lineTotalCents: { type: integer }
+        totalCents: { type: integer }
+        currency: { type: string, example: MYR }
+        cancelReason: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    Error:
+      type: object
+      properties:
+        error: { type: string }
+        message: { type: string }
+        errors: { type: object, additionalProperties: { type: string } }

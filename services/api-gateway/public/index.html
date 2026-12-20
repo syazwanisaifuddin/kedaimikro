@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KedaiMikro · Microservices order demo</title>
+  <meta name="description" content="KedaiMikro: an event-driven microservices demo (PHP Slim 4, Node.js, RabbitMQ) by Nurul Syazwani Saifuddin.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="favicon.svg" alt="" width="32" height="32">
+      <div>
+        <strong>KedaiMikro</strong>
+        <span>Event-driven order system · microservices demo</span>
+      </div>
+    </div>
+    <nav class="health" id="health" aria-label="Service health">
+      <span class="pill" data-svc="gateway"><i></i>gateway</span>
+      <span class="pill" data-svc="products"><i></i>product-service</span>
+      <span class="pill" data-svc="orders"><i></i>order-service</span>
+      <span class="pill" data-svc="notifications"><i></i>notification-service</span>
+    </nav>
+  </header>
+
+  <main class="layout">
+    <section class="col-main">
+      <div class="section-head">
+        <div>
+          <h2>Catalogue</h2>
+          <p>Served by <code>product-service</code> · stock is reserved asynchronously when an order is placed.</p>
+        </div>
+      </div>
+      <div class="products" id="products" aria-live="polite"></div>
+
+      <div class="section-head">
+        <div>
+          <h2>Orders</h2>
+          <p>Status is decided by a saga: <code>order.created</code> → <code>stock.reserved | stock.failed</code> → <code>order.confirmed | order.cancelled</code></p>
+        </div>
+      </div>
+      <div class="card table-card">
+        <table class="orders">
+          <thead><tr><th>Order</th><th>Customer</th><th>Items</th><th class="num">Total</th><th>Status</th><th>Placed</th></tr></thead>
+          <tbody id="orders"><tr><td colspan="6" class="empty">No orders yet. Add something to the cart.</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <aside class="col-side">
+      <div class="card checkout">
+        <h3>Checkout</h3>
+        <div class="cart" id="cart"><p class="empty">Cart is empty.</p></div>
+        <div class="total"><span>Total</span><strong id="cart-total">RM 0.00</strong></div>
+        <label>Name<input id="customer-name" value="Aisyah Rahman" autocomplete="name"></label>
+        <label>Email<input id="customer-email" type="email" value="aisyah@example.com" autocomplete="email"></label>
+        <button id="place-order" class="primary" disabled>Place order</button>
+        <p class="hint">POST <code>/api/orders</code> with a JWT from <code>/auth/token</code></p>
+      </div>
+
+      <div class="card saga" id="saga">
+        <h3>Saga trace <span class="muted" id="saga-order"></span></h3>
+        <ol class="steps" id="saga-steps"><li class="idle">Place an order to watch the events flow.</li></ol>
+        <p class="corr" id="saga-corr"></p>
+      </div>
+
+      <div class="card">
+        <h3>Notifications <span class="badge-count" id="notif-count">0</span></h3>
+        <ul class="feed" id="notifications"><li class="empty">Nothing sent yet.</li></ul>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="footer">
+    <span>KedaiMikro · built by Nurul Syazwani Saifuddin</span>
+    <span><a href="/openapi.yaml">Gateway OpenAPI</a> · <a href="/health">/health</a></span>
+  </footer>
+
+  <div class="toast" id="toast" role="status"></div>
+  <script src="app.js" type="module"></script>
+</body>
+</html>

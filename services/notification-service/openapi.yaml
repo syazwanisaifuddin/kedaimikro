@@ -1,0 +1,49 @@
+openapi: 3.0.3
+info:
+  title: KedaiMikro notification-service
+  version: 1.0.0
+  description: |
+    Consumes `order.created`, `order.confirmed` and `order.cancelled` and "sends" an email
+    (logged). The latest notifications are kept in memory. Duplicate events are ignored.
+servers:
+  - url: http://localhost:8083
+    description: Direct (local mode)
+  - url: http://localhost:8080/api
+    description: Through the API gateway
+paths:
+  /health:
+    get:
+      summary: Liveness
+      responses:
+        '200': { description: Healthy }
+  /notifications:
+    get:
+      summary: Most recent notifications, newest first
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+        - { name: orderId, in: query, schema: { type: string }, description: Only notifications for this order }
+      responses:
+        '200':
+          description: Notifications
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Notification' }
+components:
+  schemas:
+    Notification:
+      type: object
+      properties:
+        id: { type: string, description: Id of the event that triggered it (idempotency key) }
+        channel: { type: string, example: email }
+        to: { type: string, example: aisyah@example.com }
+        subject: { type: string, example: 'Order #40CF9397 confirmed' }
+        body: { type: string }
+        orderId: { type: string }
+        eventType: { type: string, enum: [order.created, order.confirmed, order.cancelled] }
+        correlationId: { type: string }
+        sentAt: { type: string, format: date-time }

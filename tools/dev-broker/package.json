@@ -1,0 +1,16 @@
+{
+  "name": "@kedaimikro/dev-broker",
+  "version": "1.0.0",
+  "description": "Zero-dependency in-memory message broker that emulates a RabbitMQ topic exchange over HTTP, for running KedaiMikro locally without Docker.",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

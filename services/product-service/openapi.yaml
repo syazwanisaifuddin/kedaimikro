@@ -1,0 +1,133 @@
+openapi: 3.0.3
+info:
+  title: KedaiMikro product-service
+  version: 1.0.0
+  description: |
+    Product catalogue and stock. Owns the `products` database.
+    Consumes `order.created`; publishes `stock.reserved` / `stock.failed`.
+servers:
+  - url: http://localhost:8081
+    description: Direct (local mode)
+  - url: http://localhost:8080/api
+    description: Through the API gateway
+paths:
+  /health:
+    get:
+      summary: Liveness and database check
+      responses:
+        '200':
+          description: Healthy
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+  /products:
+    get:
+      summary: List all products
+      responses:
+        '200':
+          description: Products ordered by name
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Product' } }
+    post:
+      summary: Create a product
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewProduct' }
+      responses:
+        '201':
+          description: Created
+          headers:
+            Location: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Product' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /products/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      summary: Get one product
+      responses:
+        '200':
+          description: The product
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Product' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /products/{id}/restock:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      summary: Add units to stock
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [quantity]
+              properties:
+                quantity: { type: integer, minimum: 1, maximum: 100000 }
+      responses:
+        '200':
+          description: Updated product
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Product' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+components:
+  parameters: {}
+  responses:
+    NotFound:
+      description: Not found
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    ValidationFailed:
+      description: Validation failed
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+  schemas:
+    Health:
+      type: object
+      properties:
+        status: { type: string, example: ok }
+        service: { type: string, example: product-service }
+        checks: { type: object, additionalProperties: { type: string } }
+    NewProduct:
+      type: object
+      required: [sku, name, priceCents, stock]
+      properties:
+        sku: { type: string, pattern: '^[A-Za-z0-9-]{3,40}$', example: KOPI-250 }
+        name: { type: string, minLength: 2, maxLength: 120, example: Kopi Kampung 250g }
+        description: { type: string, maxLength: 500 }
+        priceCents: { type: integer, minimum: 1, example: 1890 }
+        stock: { type: integer, minimum: 0, example: 40 }
+    Product:
+      allOf:
+        - $ref: '#/components/schemas/NewProduct'
+        - type: object
+          properties:
+            id: { type: string, format: uuid }
+            currency: { type: string, example: MYR }
+            inStock: { type: boolean }
+            createdAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
+    Error:
+      type: object
+      required: [error, message]
+      properties:
+        error: { type: string, example: validation_failed }
+        message: { type: string }
+        errors:
+          type: object
+          additionalProperties: { type: string }
+          example: { sku: sku has already been taken. }

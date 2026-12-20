@@ -1,0 +1,92 @@
+openapi: 3.0.3
+info:
+  title: KedaiMikro API gateway
+  version: 1.0.0
+  description: |
+    Single public entry point. Responsibilities:
+    - routing: `/api/products/*` → product-service, `/api/orders/*` → order-service, `/api/notifications` → notification-service
+    - authentication: every non-GET `/api/*` request needs `Authorization: Bearer <JWT>` (HS256) from `POST /auth/token`
+    - rate limiting: fixed window per client IP (`X-RateLimit-*` headers, `429` + `Retry-After`)
+    - request ids: `X-Request-Id` is accepted or generated, forwarded as `X-Correlation-Id`, and returned
+    - serves the demo web UI at `/`
+
+    Upstream payloads are documented in each service's own `openapi.yaml`.
+servers:
+  - url: http://localhost:8080
+paths:
+  /health:
+    get:
+      summary: Aggregated health of the gateway and every upstream
+      responses:
+        '200':
+          description: All upstreams up
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+        '503':
+          description: At least one upstream is down
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+  /auth/token:
+    post:
+      summary: Exchange client credentials for a JWT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [clientId, clientSecret]
+              properties:
+                clientId: { type: string, example: kedaimikro-web }
+                clientSecret: { type: string, example: demo-secret }
+      responses:
+        '200':
+          description: Token issued
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  accessToken: { type: string }
+                  tokenType: { type: string, example: Bearer }
+                  expiresIn: { type: integer, example: 3600 }
+        '401': { description: Invalid client }
+  /api/products:
+    get: { summary: Proxy to product-service GET /products, responses: { '200': { description: OK } } }
+    post:
+      summary: Proxy to product-service POST /products
+      security: [{ bearer: [] }]
+      responses: { '201': { description: Created }, '401': { description: Missing/invalid token } }
+  /api/products/{id}:
+    get:
+      summary: Proxy to product-service GET /products/{id}
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: OK }, '404': { description: Not found } }
+  /api/orders:
+    get: { summary: Proxy to order-service GET /orders, responses: { '200': { description: OK } } }
+    post:
+      summary: Proxy to order-service POST /orders
+      security: [{ bearer: [] }]
+      responses: { '202': { description: Accepted (PENDING) }, '401': { description: Missing/invalid token }, '422': { description: Invalid } }
+  /api/orders/{id}:
+    get:
+      summary: Proxy to order-service GET /orders/{id}
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: OK }, '404': { description: Not found } }
+  /api/notifications:
+    get: { summary: Proxy to notification-service GET /notifications, responses: { '200': { description: OK } } }
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+  schemas:
+    Health:
+      type: object
+      properties:
+        status: { type: string, enum: [ok, degraded] }
+        service: { type: string }
+        services:
+          type: object
+          additionalProperties: { type: string, enum: [up, down] }
+          example: { products: up, orders: up, notifications: up }

@@ -1,0 +1,35 @@
+{
+    "name": "kedaimikro/order-service",
+    "description": "KedaiMikro order service – places orders and tracks their saga status (Slim 4).",
+    "type": "project",
+    "license": "MIT",
+    "repositories": [
+        { "type": "path", "url": "../../libs/php-common" }
+    ],
+    "require": {
+        "php": ">=8.2",
+        "ext-pdo": "*",
+        "kedaimikro/php-common": "@dev",
+        "slim/slim": "^4.14",
+        "slim/psr7": "^1.7"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^11.5"
+    },
+    "autoload": {
+        "psr-4": { "KedaiMikro\\Order\\": "src/" }
+    },
+    "autoload-dev": {
+        "psr-4": { "KedaiMikro\\Order\\Tests\\": "tests/" }
+    },
+    "scripts": {
+        "test": "phpunit",
+        "migrate": "php bin/migrate.php",
+        "serve": "php -S 127.0.0.1:8082 -t public"
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}

@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 640" width="1000" height="640" font-family="Inter, 'Segoe UI', system-ui, sans-serif">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b0e15"/><stop offset="1" stop-color="#07090e"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#7dd3fc"/><stop offset="1" stop-color="#a78bfa"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#8b93a7"/>
+    </marker>
+    <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#a78bfa"/>
+    </marker>
+    <style>
+      .box { fill: #10141d; stroke: rgba(255,255,255,0.12); stroke-width: 1.2; }
+      .title { fill: #e8ebf2; font-size: 15px; font-weight: 600; }
+      .sub { fill: #8b93a7; font-size: 11.5px; }
+      .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+      .tag { fill: #7dd3fc; font-size: 10.5px; }
+      .http { stroke: #8b93a7; stroke-width: 1.4; fill: none; }
+      .event { stroke: #a78bfa; stroke-width: 1.4; fill: none; stroke-dasharray: 5 4; }
+      .label { fill: #8b93a7; font-size: 10.5px; }
+      .elabel { fill: #c4b5fd; font-size: 10.5px; }
+      .db { fill: #0b0e15; stroke: rgba(125,211,252,0.45); stroke-width: 1.2; }
+    </style>
+  </defs>
+
+  <rect width="1000" height="640" fill="url(#bg)"/>
+  <text x="40" y="42" class="title" font-size="18">KedaiMikro · architecture</text>
+  <text x="40" y="62" class="sub">solid = synchronous HTTP · dashed = asynchronous events through a topic exchange</text>
+
+  <!-- Client + gateway -->
+  <rect x="40" y="100" width="160" height="76" rx="12" class="box"/>
+  <text x="120" y="132" class="title" text-anchor="middle">Client</text>
+  <text x="120" y="152" class="sub" text-anchor="middle">Web UI · curl · apps</text>
+  <path d="M200 138 H268" class="http" marker-end="url(#arrow)"/>
+  <text x="234" y="130" class="label" text-anchor="middle">HTTP</text>
+
+  <rect x="270" y="90" width="580" height="96" rx="12" fill="#10141d" stroke="url(#accent)" stroke-width="1.6"/>
+  <text x="294" y="120" class="title">api-gateway</text>
+  <text x="294" y="138" class="tag mono">Node.js · :8080 · zero dependencies</text>
+  <text x="294" y="164" class="sub">routing · JWT auth (HS256) · rate limiting · X-Request-Id → X-Correlation-Id · serves web UI</text>
+
+  <!-- gateway -> services -->
+  <path d="M400 186 C400 220 190 215 190 258" class="http" marker-end="url(#arrow)"/>
+  <path d="M500 186 V258" class="http" marker-end="url(#arrow)"/>
+  <path d="M760 186 V258" class="http" marker-end="url(#arrow)"/>
+  <text x="300" y="222" class="label mono">/api/products</text>
+  <text x="508" y="228" class="label mono">/api/orders</text>
+  <text x="768" y="228" class="label mono">/api/notifications</text>
+
+  <!-- Services -->
+  <rect x="60" y="260" width="260" height="96" rx="12" class="box"/>
+  <text x="80" y="288" class="title">product-service</text>
+  <text x="80" y="306" class="tag mono">PHP 8.3 · Slim 4 · :8081</text>
+  <text x="80" y="328" class="sub">catalogue &amp; stock reservation</text>
+  <text x="80" y="344" class="sub">API + worker (consumer)</text>
+
+  <rect x="370" y="260" width="260" height="96" rx="12" class="box"/>
+  <text x="390" y="288" class="title">order-service</text>
+  <text x="390" y="306" class="tag mono">PHP 8.3 · Slim 4 · :8082</text>
+  <text x="390" y="328" class="sub">orders &amp; saga status</text>
+  <text x="390" y="344" class="sub">API + worker (consumer)</text>
+
+  <rect x="680" y="260" width="260" height="96" rx="12" class="box"/>
+  <text x="700" y="288" class="title">notification-service</text>
+  <text x="700" y="306" class="tag mono">Node.js · :8083</text>
+  <text x="700" y="328" class="sub">customer emails (simulated)</text>
+  <text x="700" y="344" class="sub">latest N kept in memory</text>
+
+  <path d="M370 290 H322" class="http" marker-end="url(#arrow)"/>
+  <text x="346" y="282" class="label" text-anchor="middle">price</text>
+
+  <!-- Databases -->
+  <ellipse cx="140" cy="392" rx="64" ry="11" class="db"/>
+  <path d="M76 392 V438 A64 11 0 0 0 204 438 V392" class="db"/>
+  <text x="140" y="422" class="sub" text-anchor="middle">products DB</text>
+  <text x="140" y="437" class="tag mono" text-anchor="middle" font-size="9.5">Postgres · SQLite</text>
+  <path d="M140 356 V379" class="http" marker-end="url(#arrow)"/>
+
+  <ellipse cx="450" cy="392" rx="64" ry="11" class="db"/>
+  <path d="M386 392 V438 A64 11 0 0 0 514 438 V392" class="db"/>
+  <text x="450" y="422" class="sub" text-anchor="middle">orders DB</text>
+  <text x="450" y="437" class="tag mono" text-anchor="middle" font-size="9.5">Postgres · SQLite</text>
+  <path d="M450 356 V379" class="http" marker-end="url(#arrow)"/>
+
+  <text x="760" y="405" class="sub" text-anchor="middle">database-per-service:</text>
+  <text x="760" y="421" class="sub" text-anchor="middle">no shared tables or joins</text>
+
+  <!-- Broker -->
+  <rect x="60" y="520" width="880" height="72" rx="12" fill="#151025" stroke="rgba(167,139,250,0.55)" stroke-width="1.4"/>
+  <text x="84" y="550" class="title">Message broker</text>
+  <text x="84" y="570" class="sub">RabbitMQ topic exchange <tspan class="mono" fill="#c4b5fd">kedaimikro.events</tspan> + dead-letter queue (docker) · HTTP dev broker with the same semantics (local)</text>
+
+  <!-- Event links -->
+  <path d="M270 358 V518" class="event" marker-start="url(#arrow-accent)" marker-end="url(#arrow-accent)"/>
+  <text x="226" y="470" class="elabel mono" text-anchor="end">consumes order.created</text>
+  <text x="226" y="486" class="elabel mono" text-anchor="end">publishes stock.reserved</text>
+  <text x="226" y="502" class="elabel mono" text-anchor="end">/ stock.failed</text>
+
+  <path d="M580 358 V518" class="event" marker-start="url(#arrow-accent)" marker-end="url(#arrow-accent)"/>
+  <text x="592" y="454" class="elabel mono">publishes order.created,</text>
+  <text x="592" y="470" class="elabel mono">order.confirmed/cancelled</text>
+  <text x="592" y="486" class="elabel mono">consumes stock.*</text>
+
+  <path d="M890 518 V358" class="event" marker-end="url(#arrow-accent)"/>
+  <text x="878" y="486" class="elabel mono" text-anchor="end">consumes order.*</text>
+</svg>
