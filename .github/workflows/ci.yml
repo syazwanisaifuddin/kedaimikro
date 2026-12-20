@@ -1,0 +1,103 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  php:
+    name: PHPUnit · ${{ matrix.service }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [product-service, order-service]
+    defaults:
+      run:
+        working-directory: services/${{ matrix.service }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_sqlite, sockets, mbstring
+          coverage: none
+      - run: composer install --no-interaction --no-progress --prefer-dist
+      - run: vendor/bin/phpunit
+
+  node:
+    name: node --test · ${{ matrix.package }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [services/api-gateway, services/notification-service, tools/dev-broker]
+    defaults:
+      run:
+        working-directory: ${{ matrix.package }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm test
+
+  e2e-local:
+    name: End-to-end (local mode, dev broker + SQLite)
+    runs-on: ubuntu-latest
+    needs: [php, node]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: '8.3', extensions: 'pdo_sqlite, sockets, pcntl', coverage: none }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node tests/e2e/e2e.mjs
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: e2e-local-logs, path: var/log }
+
+  e2e-infra:
+    name: End-to-end (RabbitMQ + PostgreSQL)
+    runs-on: ubuntu-latest
+    needs: [php, node]
+    services:
+      rabbitmq:
+        image: rabbitmq:3.13-alpine
+        ports: ['5672:5672']
+        options: --health-cmd "rabbitmq-diagnostics -q ping" --health-interval 5s --health-retries 30
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_USER: kedai, POSTGRES_PASSWORD: kedai, POSTGRES_DB: products }
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U kedai" --health-interval 3s --health-retries 30
+    env:
+      EVENT_BUS: amqp
+      AMQP_URL: amqp://guest:guest@127.0.0.1:5672/
+      PRODUCT_DATABASE_URL: pgsql://kedai:kedai@127.0.0.1:5432/products
+      ORDER_DATABASE_URL: pgsql://kedai:kedai@127.0.0.1:5432/orders
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: '8.3', extensions: 'pdo_pgsql, sockets, pcntl', coverage: none }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: PGPASSWORD=kedai psql -h 127.0.0.1 -U kedai -d products -c 'CREATE DATABASE orders'
+      - run: node tests/e2e/e2e.mjs
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: e2e-infra-logs, path: var/log }
+
+  docker:
+    name: Docker images & compose file
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose config --quiet
+      - run: docker compose build

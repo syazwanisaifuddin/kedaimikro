@@ -1,0 +1,18 @@
+# dependencies
+vendor/
+node_modules/
+
+# runtime data, logs, pids
+var/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.log
+.phpunit.cache/
+.phpunit.result.cache
+
+# local env / editor
+.env
+.idea/
+.vscode/
+.DS_Store

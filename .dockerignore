@@ -1,0 +1,7 @@
+**/vendor
+**/node_modules
+**/var
+**/.phpunit.cache
+.git
+docs
+tests
